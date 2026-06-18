@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BMI Health Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #222535;
+    --border: #2e3247;
+    --text: #e8eaf0;
+    --muted: #7b82a0;
+    --accent: #6c63ff;
+    --accent2: #00d4aa;
+    --danger: #ff5c5c;
+    --warn: #ffb347;
+    --success: #00d4aa;
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+  [data-theme="light"] {
+    --bg: #f4f5fb;
+    --surface: #ffffff;
+    --surface2: #eef0f8;
+    --border: #dde1f0;
+    --text: #1a1d27;
+    --muted: #6b7280;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    transition: background 0.3s, color 0.3s;
+  }
+
+  /* NAV */
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 2rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .theme-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    display: flex; align-items: center; gap: 6px;
+    transition: background 0.2s;
+  }
+  .theme-btn:hover { background: var(--border); }
+
+  /* LAYOUT */
+  main { max-width: 960px; margin: 0 auto; padding: 2rem 1.5rem; }
+  .hero { text-align: center; margin-bottom: 2.5rem; }
+  .hero h1 { font-size: 2.2rem; font-weight: 700; letter-spacing: -1px; margin-bottom: 0.4rem; }
+  .hero h1 span { color: var(--accent); }
+  .hero p { color: var(--muted); font-size: 1rem; }
+
+  /* FORM CARD */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.75rem;
+    margin-bottom: 1.5rem;
+  }
+  .card-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--accent);
+    margin-bottom: 1.25rem;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+  @media (max-width: 600px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    nav { padding: 1rem; }
+    main { padding: 1.25rem 1rem; }
+    .hero h1 { font-size: 1.6rem; }
+  }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 0.8rem; color: var(--muted); font-weight: 500; }
+  .field input, .field select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    padding: 10px 14px;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent); }
+  .field input::placeholder { color: var(--muted); }
+  .btn-calculate {
+    width: 100%;
+    margin-top: 1.25rem;
+    padding: 13px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  .btn-calculate:hover { opacity: 0.88; }
+  .btn-calculate:active { transform: scale(0.98); }
+
+  /* RESULTS */
+  #results { display: none; }
+  .metrics-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem 1rem;
+    text-align: center;
+  }
+  .metric-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 0.5rem; }
+  .metric-value { font-size: 2rem; font-weight: 700; line-height: 1; margin-bottom: 0.3rem; }
+  .metric-sub { font-size: 0.8rem; color: var(--muted); }
+
+  /* BMI GAUGE */
+  .bmi-gauge-wrap { text-align: center; margin: 0.5rem 0 1rem; }
+  .gauge-bar {
+    display: flex;
+    height: 10px;
+    border-radius: 5px;
+    overflow: hidden;
+    margin: 1rem auto 0.5rem;
+    max-width: 380px;
+  }
+  .gauge-seg { flex: 1; }
+  .gauge-indicator {
+    display: flex;
+    justify-content: space-between;
+    max-width: 380px;
+    margin: 0 auto;
+    font-size: 0.68rem;
+    color: var(--muted);
+    padding: 0 2px;
+  }
+  .bmi-pointer-wrap { position: relative; max-width: 380px; margin: 0 auto; }
+  .bmi-pointer {
+    position: absolute;
+    top: -14px;
+    width: 2px;
+    height: 14px;
+    background: var(--text);
+    transform: translateX(-50%);
+    border-radius: 1px;
+    transition: left 0.6s cubic-bezier(.4,0,.2,1);
+  }
+
+  /* HEALTH SCORE */
+  .score-ring-wrap { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
+  .score-ring { position: relative; width: 110px; height: 110px; flex-shrink: 0; }
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-ring-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+  .score-ring-text .big { font-size: 1.6rem; font-weight: 700; }
+  .score-ring-text .small { font-size: 0.65rem; color: var(--muted); }
+  .score-breakdown { flex: 1; min-width: 160px; }
+  .score-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .score-row-label { font-size: 0.8rem; color: var(--muted); width: 110px; flex-shrink: 0; }
+  .score-bar-bg { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .score-bar-fill { height: 100%; border-radius: 3px; transition: width 0.8s cubic-bezier(.4,0,.2,1); }
+  .score-row-pts { font-size: 0.78rem; font-weight: 600; width: 36px; text-align: right; flex-shrink: 0; }
+
+  /* SUGGESTIONS */
+  .suggestions { display: flex; flex-direction: column; gap: 10px; }
+  .suggestion-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    background: var(--surface2);
+    border-radius: var(--radius-sm);
+    border-left: 3px solid var(--accent2);
+    font-size: 0.9rem;
+  }
+  .suggestion-icon { font-size: 1.1rem; margin-top: 1px; flex-shrink: 0; }
+
+  /* HISTORY */
+  .history-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.88rem;
+  }
+  .history-row:last-child { border-bottom: none; }
+  .hist-date { color: var(--muted); min-width: 90px; font-size: 0.78rem; }
+  .hist-bmi { font-weight: 600; min-width: 50px; }
+  .hist-cat { font-size: 0.78rem; padding: 2px 10px; border-radius: 20px; }
+  .hist-score { margin-left: auto; font-weight: 600; }
+  .cat-underweight { background: rgba(108,99,255,0.18); color: #a09aff; }
+  .cat-normal      { background: rgba(0,212,170,0.18); color: #00d4aa; }
+  .cat-overweight  { background: rgba(255,179,71,0.18); color: #ffb347; }
+  .cat-obese       { background: rgba(255,92,92,0.18);  color: #ff5c5c; }
+
+  /* PDF btn */
+  .btn-pdf {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 18px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .btn-pdf:hover { background: var(--border); }
+  .btn-clear {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 18px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .btn-clear:hover { border-color: var(--danger); color: var(--danger); }
+
+  .divider { display: flex; align-items: center; gap: 12px; margin: 1.5rem 0; color: var(--muted); font-size: 0.8rem; }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* chart canvas */
+  .chart-wrap { position: relative; height: 180px; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">BMI<span>.</span>track</div>
+  <button class="theme-btn" onclick="toggleTheme()">
+    <span id="theme-icon">☀️</span> <span id="theme-label">Light mode</span>
+  </button>
+</nav>
+
+<main>
+  <div class="hero">
+    <h1>Know your <span>health</span> score</h1>
+    <p>Enter your details below for an instant BMI and personalised health rating</p>
+  </div>
+
+  <!-- INPUT FORM -->
+  <div class="card">
+    <div class="card-title">Your Details</div>
+    <div class="grid-2" style="margin-bottom:1rem;">
+      <div class="field">
+        <label>Name (optional)</label>
+        <input type="text" id="name" placeholder="e.g. Alex" />
+      </div>
+      <div class="field">
+        <label>Age</label>
+        <input type="number" id="age" placeholder="25" min="10" max="110" />
+      </div>
+    </div>
+    <div class="grid-3" style="margin-bottom:1rem;">
+      <div class="field">
+        <label>Gender</label>
+        <select id="gender">
+          <option value="">Select</option>
+          <option value="male">Male</option>
+          <option value="female">Female</option>
+          <option value="other">Other / Prefer not to say</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Height (cm)</label>
+        <input type="number" id="height" placeholder="170" min="50" max="250" />
+      </div>
+      <div class="field">
+        <label>Weight (kg)</label>
+        <input type="number" id="weight" placeholder="70" min="10" max="500" />
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label>Daily water intake (litres)</label>
+        <input type="number" id="water" placeholder="2.0" min="0" max="10" step="0.1" />
+      </div>
+      <div class="field">
+        <label>Daily exercise (minutes)</label>
+        <input type="number" id="exercise" placeholder="30" min="0" max="300" />
+      </div>
+    </div>
+    <button class="btn-calculate" onclick="calculate()">Calculate my health score →</button>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results">
+
+    <!-- METRIC CARDS -->
+    <div class="metrics-row">
+      <div class="metric-card">
+        <div class="metric-label">BMI</div>
+        <div class="metric-value" id="bmi-value" style="color:var(--accent)">—</div>
+        <div class="metric-sub" id="bmi-cat">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Health score</div>
+        <div class="metric-value" id="score-value" style="color:var(--accent2)">—</div>
+        <div class="metric-sub">out of 100</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Ideal weight range</div>
+        <div class="metric-value" id="ideal-range" style="font-size:1.2rem;padding-top:6px">—</div>
+        <div class="metric-sub">for your height</div>
+      </div>
+    </div>
+
+    <!-- BMI GAUGE -->
+    <div class="card">
+      <div class="card-title">BMI gauge</div>
+      <div class="bmi-pointer-wrap">
+        <div class="bmi-pointer" id="bmi-pointer"></div>
+        <div class="gauge-bar">
+          <div class="gauge-seg" style="background:#a09aff;"></div>
+          <div class="gauge-seg" style="background:#00d4aa;"></div>
+          <div class="gauge-seg" style="background:#ffb347;"></div>
+          <div class="gauge-seg" style="background:#ff5c5c;"></div>
+        </div>
+      </div>
+      <div class="gauge-indicator">
+        <span>Underweight<br/>&lt;18.5</span>
+        <span style="text-align:center">Normal<br/>18.5–24.9</span>
+        <span style="text-align:center">Overweight<br/>25–29.9</span>
+        <span style="text-align:right">Obese<br/>≥30</span>
+      </div>
+    </div>
+
+    <!-- HEALTH SCORE BREAKDOWN -->
+    <div class="card">
+      <div class="card-title">Health score breakdown</div>
+      <div class="score-ring-wrap">
+        <div class="score-ring">
+          <svg width="110" height="110" viewBox="0 0 110 110">
+            <circle cx="55" cy="55" r="46" fill="none" stroke="var(--border)" stroke-width="9"/>
+            <circle cx="55" cy="55" r="46" fill="none" stroke="var(--accent2)" stroke-width="9"
+              stroke-linecap="round"
+              stroke-dasharray="289"
+              stroke-dashoffset="289"
+              id="score-circle"/>
+          </svg>
+          <div class="score-ring-text">
+            <div class="big" id="score-big">0</div>
+            <div class="small">/ 100</div>
+          </div>
+        </div>
+        <div class="score-breakdown">
+          <div class="score-row">
+            <div class="score-row-label">BMI range</div>
+            <div class="score-bar-bg"><div class="score-bar-fill" id="bar-bmi" style="width:0%;background:var(--accent)"></div></div>
+            <div class="score-row-pts" id="pts-bmi">0</div>
+          </div>
+          <div class="score-row">
+            <div class="score-row-label">Water intake</div>
+            <div class="score-bar-bg"><div class="score-bar-fill" id="bar-water" style="width:0%;background:var(--accent2)"></div></div>
+            <div class="score-row-pts" id="pts-water">0</div>
+          </div>
+          <div class="score-row">
+            <div class="score-row-label">Exercise</div>
+            <div class="score-bar-bg"><div class="score-bar-fill" id="bar-exercise" style="width:0%;background:var(--warn)"></div></div>
+            <div class="score-row-pts" id="pts-exercise">0</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUGGESTIONS -->
+    <div class="card">
+      <div class="card-title">Personalised suggestions</div>
+      <div class="suggestions" id="suggestions"></div>
+    </div>
+
+    <!-- TREND CHART -->
+    <div class="card" id="chart-card" style="display:none;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;">
+        <div class="card-title" style="margin:0;">BMI trend</div>
+        <span style="font-size:0.75rem;color:var(--muted);">Last 5 entries</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="trend-chart"></canvas>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="card" id="history-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;">
+        <div class="card-title" style="margin:0;">History</div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-pdf" onclick="exportPDF()">⬇ Export PDF</button>
+          <button class="btn-clear" onclick="clearHistory()">Clear history</button>
+        </div>
+      </div>
+      <div id="history-list"></div>
+    </div>
+
+  </div><!-- /results -->
+</main>
+
+<!-- jsPDF for PDF export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script>
+/* ---- state ---- */
+let trendChart = null;
+let lastResult = null;
+
+/* ---- theme ---- */
+function toggleTheme() {
+  const isLight = document.body.getAttribute('data-theme') === 'light';
+  document.body.setAttribute('data-theme', isLight ? '' : 'light');
+  document.getElementById('theme-icon').textContent = isLight ? '☀️' : '🌙';
+  document.getElementById('theme-label').textContent = isLight ? 'Light mode' : 'Dark mode';
+  if (trendChart) { trendChart.destroy(); trendChart = null; renderChart(); }
+}
+
+/* ---- calculate ---- */
+function calculate() {
+  const name     = document.getElementById('name').value.trim();
+  const age      = parseFloat(document.getElementById('age').value);
+  const height   = parseFloat(document.getElementById('height').value);
+  const weight   = parseFloat(document.getElementById('weight').value);
+  const water    = parseFloat(document.getElementById('water').value);
+  const exercise = parseFloat(document.getElementById('exercise').value);
+
+  if (!height || !weight || height < 50 || weight < 10) {
+    alert('Please enter valid height and weight values.');
+    return;
+  }
+
+  const hM  = height / 100;
+  const bmi = +(weight / (hM * hM)).toFixed(1);
+
+  /* category */
+  let cat, catClass, catColor;
+  if      (bmi < 18.5) { cat = 'Underweight'; catClass = 'cat-underweight'; catColor = '#a09aff'; }
+  else if (bmi < 25)   { cat = 'Normal';      catClass = 'cat-normal';      catColor = '#00d4aa'; }
+  else if (bmi < 30)   { cat = 'Overweight';  catClass = 'cat-overweight';  catColor = '#ffb347'; }
+  else                 { cat = 'Obese';        catClass = 'cat-obese';       catColor = '#ff5c5c'; }
+
+  /* ideal weight */
+  const lo = +(18.5 * hM * hM).toFixed(1);
+  const hi = +(24.9 * hM * hM).toFixed(1);
+
+  /* health score */
+  let bmiBonusMax = 40, waterMax = 30, exerciseMax = 30;
+  let bmiPts, waterPts, exercisePts;
+
+  if      (bmi >= 18.5 && bmi < 25)  bmiPts = 40;
+  else if (bmi >= 17   && bmi < 27)  bmiPts = 25;
+  else if (bmi >= 15.5 && bmi < 30)  bmiPts = 12;
+  else                                bmiPts = 4;
+
+  const wv = isNaN(water) ? 0 : water;
+  if      (wv >= 2)   waterPts = 30;
+  else if (wv >= 1.5) waterPts = 20;
+  else if (wv >= 1)   waterPts = 10;
+  else                waterPts = 3;
+
+  const ev = isNaN(exercise) ? 0 : exercise;
+  if      (ev >= 30)  exercisePts = 30;
+  else if (ev >= 20)  exercisePts = 20;
+  else if (ev >= 10)  exercisePts = 10;
+  else                exercisePts = 2;
+
+  const score = bmiPts + waterPts + exercisePts;
+
+  /* suggestions */
+  const sug = [];
+  if (bmi < 18.5) sug.push({ icon: '🥗', text: 'Your BMI is below the healthy range. Consider increasing caloric intake with nutrient-dense foods and consulting a dietitian.' });
+  if (bmi >= 25 && bmi < 30) sug.push({ icon: '🚶', text: 'Your BMI is in the overweight range. A mix of cardio and strength training, combined with a balanced diet, can help.' });
+  if (bmi >= 30) sug.push({ icon: '🩺', text: 'Your BMI indicates obesity. Speaking to a healthcare professional for a personalised plan is strongly recommended.' });
+  if (bmi >= 18.5 && bmi < 25) sug.push({ icon: '✅', text: 'Great job — your BMI is in the healthy range. Keep maintaining your current lifestyle!' });
+  if (wv < 2) sug.push({ icon: '💧', text: `You're drinking ${isNaN(water) ? '?' : water}L of water per day. Aim for at least 2L daily to support metabolism and energy levels.` });
+  if (ev < 30) sug.push({ icon: '🏃', text: `You're getting ${isNaN(exercise) ? '?' : exercise} minutes of exercise per day. Aim for at least 30 minutes to improve cardiovascular health.` });
+  if (wv >= 2 && ev >= 30 && bmi >= 18.5 && bmi < 25) sug.push({ icon: '⭐', text: 'Excellent habits across the board — your hydration, activity, and weight are all on point!' });
+
+  lastResult = { name, age, bmi, cat, catClass, score, bmiPts, waterPts, exercisePts, catColor };
+
+  /* render */
+  document.getElementById('bmi-value').textContent = bmi;
+  document.getElementById('bmi-value').style.color = catColor;
+  document.getElementById('bmi-cat').textContent = cat;
+  document.getElementById('ideal-range').textContent = lo + ' – ' + hi + ' kg';
+  document.getElementById('score-value').textContent = score;
+  document.getElementById('score-big').textContent = score;
+
+  /* gauge pointer: map bmi 10–40+ to 0–100% */
+  const pct = Math.min(100, Math.max(0, ((bmi - 10) / 30) * 100));
+  document.getElementById('bmi-pointer').style.left = pct + '%';
+
+  /* score ring */
+  const circ = 289;
+  const offset = circ - (score / 100) * circ;
+  document.getElementById('score-circle').style.strokeDashoffset = offset;
+
+  /* bars */
+  document.getElementById('bar-bmi').style.width      = (bmiPts / 40 * 100) + '%';
+  document.getElementById('bar-water').style.width    = (waterPts / 30 * 100) + '%';
+  document.getElementById('bar-exercise').style.width = (exercisePts / 30 * 100) + '%';
+  document.getElementById('pts-bmi').textContent      = bmiPts + '/40';
+  document.getElementById('pts-water').textContent    = waterPts + '/30';
+  document.getElementById('pts-exercise').textContent = exercisePts + '/30';
+
+  /* suggestions */
+  document.getElementById('suggestions').innerHTML = sug.map(s =>
+    `<div class="suggestion-item"><span class="suggestion-icon">${s.icon}</span><span>${s.text}</span></div>`
+  ).join('');
+
+  /* show results */
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  /* history */
+  saveHistory({ date: new Date().toLocaleString(), name, bmi, cat, catClass, score });
+  renderHistory();
+}
+
+/* ---- local storage history ---- */
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem('bmiHistory') || '[]'); } catch { return []; }
+}
+function saveHistory(entry) {
+  let h = getHistory();
+  h.unshift(entry);
+  h = h.slice(0, 5);
+  localStorage.setItem('bmiHistory', JSON.stringify(h));
+}
+function clearHistory() {
+  if (confirm('Clear all history?')) {
+    localStorage.removeItem('bmiHistory');
+    renderHistory();
+  }
+}
+function renderHistory() {
+  const h = getHistory();
+  const list = document.getElementById('history-list');
+  const chartCard = document.getElementById('chart-card');
+
+  if (h.length === 0) {
+    list.innerHTML = '<p style="color:var(--muted);font-size:0.85rem;">No history yet.</p>';
+    chartCard.style.display = 'none';
+    return;
+  }
+
+  list.innerHTML = h.map(e => `
+    <div class="history-row">
+      <span class="hist-date">${e.date}</span>
+      <span class="hist-bmi">${e.bmi}</span>
+      <span class="hist-cat ${e.catClass}">${e.cat}</span>
+      ${e.name ? `<span style="color:var(--muted);font-size:0.8rem;">${e.name}</span>` : ''}
+      <span class="hist-score" style="color:var(--accent2)">${e.score}<span style="font-size:0.7rem;color:var(--muted)">/100</span></span>
+    </div>
+  `).join('');
+
+  if (h.length >= 2) {
+    chartCard.style.display = 'block';
+    renderChart();
+  }
+}
+
+/* ---- trend chart ---- */
+function renderChart() {
+  const h = getHistory().slice().reverse();
+  if (h.length < 2) return;
+  const ctx = document.getElementById('trend-chart').getContext('2d');
+  if (trendChart) trendChart.destroy();
+  const isLight = document.body.getAttribute('data-theme') === 'light';
+  const textColor = isLight ? '#1a1d27' : '#e8eaf0';
+  const gridColor = isLight ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.07)';
+
+  trendChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: h.map((e, i) => e.name ? e.name : `Entry ${i+1}`),
+      datasets: [{
+        label: 'BMI',
+        data: h.map(e => e.bmi),
+        borderColor: '#6c63ff',
+        backgroundColor: 'rgba(108,99,255,0.1)',
+        borderWidth: 2,
+        pointRadius: 5,
+        pointBackgroundColor: '#6c63ff',
+        fill: true,
+        tension: 0.35
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: textColor, font: { size: 11 } }, grid: { color: gridColor } },
+        y: { ticks: { color: textColor, font: { size: 11 } }, grid: { color: gridColor }, min: 10, max: 45 }
+      }
+    }
+  });
+}
+
+/* ---- PDF export ---- */
+function exportPDF() {
+  if (!lastResult) return;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+  const now = new Date().toLocaleString();
+  const r = lastResult;
+
+  doc.setFillColor(15, 17, 23);
+  doc.rect(0, 0, 210, 297, 'F');
+
+  doc.setTextColor(108, 99, 255);
+  doc.setFontSize(24);
+  doc.setFont('helvetica', 'bold');
+  doc.text('BMI.track', 20, 24);
+
+  doc.setTextColor(200, 200, 220);
+  doc.setFontSize(11);
+  doc.setFont('helvetica', 'normal');
+  doc.text('Health Report', 20, 32);
+  doc.text(now, 210 - 20, 32, { align: 'right' });
+
+  doc.setDrawColor(46, 50, 71);
+  doc.line(20, 38, 190, 38);
+
+  if (r.name) {
+    doc.setTextColor(150, 155, 180);
+    doc.setFontSize(10);
+    doc.text('Name', 20, 50);
+    doc.setTextColor(220, 225, 240);
+    doc.setFontSize(13);
+    doc.text(r.name, 20, 58);
+  }
+
+  let y = r.name ? 70 : 52;
+
+  const metrics = [
+    ['BMI', r.bmi.toString(), r.cat],
+    ['Health Score', r.score + ' / 100', ''],
+    ['BMI Points', r.bmiPts + ' / 40', ''],
+    ['Water Points', r.waterPts + ' / 30', ''],
+    ['Exercise Points', r.exercisePts + ' / 30', ''],
+  ];
+
+  metrics.forEach(([label, val, sub]) => {
+    doc.setTextColor(150, 155, 180);
+    doc.setFontSize(9);
+    doc.text(label, 20, y);
+    doc.setTextColor(220, 225, 240);
+    doc.setFontSize(14);
+    doc.text(val, 20, y + 8);
+    if (sub) { doc.setTextColor(180, 185, 200); doc.setFontSize(10); doc.text(sub, 60, y + 8); }
+    y += 22;
+  });
+
+  doc.setTextColor(150, 155, 180);
+  doc.setFontSize(9);
+  doc.text('This report is for informational purposes only and is not medical advice.', 20, 280);
+
+  doc.save('bmi-health-report.pdf');
+}
+
+/* ---- init ---- */
+renderHistory();
+</script>
+</body>
+</html>
